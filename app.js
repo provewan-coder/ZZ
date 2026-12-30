@@ -1,376 +1,267 @@
-const DATA_URL = "data/exhibitions.json";
 
 let exhibitions = [];
+let selectedCategory = "all";
 
-const elements = {
-  region: document.getElementById("regionFilter"),
-  country: document.getElementById("countryFilter"),
-  year: document.getElementById("yearFilter"),
-  category: document.getElementById("categoryFilter"),
-  keyword: document.getElementById("keywordFilter"),
-  list: document.getElementById("exhibitionList"),
-  resultCount: document.getElementById("resultCount"),
-  totalCount: document.getElementById("totalCount"),
-  domesticCount: document.getElementById("domesticCount"),
-  internationalCount: document.getElementById("internationalCount"),
-  countryCount: document.getElementById("countryCount"),
-  status: document.getElementById("dataStatus"),
-  calendar: document.getElementById("annualCalendar"),
-  calendarYear: document.getElementById("calendarYear")
-};
+let currentMonth = new Date();
+currentMonth.setDate(1);
 
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[character]);
-}
+const $ = id => document.getElementById(id);
 
-function validDate(value) {
-  if (!value) return null;
+const FONT_DEFAULT = 16;
+const FONT_MIN = 13;
+const FONT_MAX = 22;
 
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function getYear(item) {
-  const date = validDate(item.start_date);
-  return date ? String(date.getFullYear()) : "";
-}
-
-function formatDate(item) {
-  if (!item.start_date) return "日期待確認";
-
-  const start = item.start_date;
-  const end = item.end_date;
-
-  if (end && end !== start) {
-    return `${start} ～ ${end}`;
-  }
-
-  return start;
-}
-
-function getLocation(item) {
-  return [
-    item.city || "城市待確認",
-    item.venue || "場館待確認"
-  ].join("｜");
-}
-
-function safeUrl(value) {
+async function loadData() {
   try {
-    const url = new URL(value);
-    if (url.protocol === "https:" || url.protocol === "http:") {
-      return url.href;
-    }
-  } catch {
-    return "";
-  }
+    const response = await fetch("data/exhibitions.json");
 
-  return "";
+    if (!response.ok) throw new Error("資料載入失敗");
+
+    const data = await response.json();
+
+    exhibitions = data.exhibitions || [];
+
+    $("updated").textContent =
+      "最後更新：" +
+      (data.updated_at
+        ? new Date(data.updated_at).toLocaleString("zh-TW")
+        : "尚無更新紀錄");
+
+    $("totalCount").textContent = exhibitions.length;
+    $("domesticCount").textContent =
+      exhibitions.filter(x => x.region === "國內").length;
+    $("foreignCount").textContent =
+      exhibitions.filter(x => x.region === "國外").length;
+
+    populateFilters();
+    bindEvents();
+    initFontControls();
+    render();
+
+  } catch (error) {
+    $("cards").textContent = "暫時無法載入展覽資料，請稍後再試。";
+    console.error(error);
+  }
 }
 
 function populateFilters() {
   const countries = [...new Set(
-    exhibitions.map(item => item.country).filter(Boolean)
-  )].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    exhibitions.map(x => x.country).filter(Boolean)
+  )].sort();
 
   const years = [...new Set(
-    exhibitions.map(getYear).filter(Boolean)
-  )].sort((a, b) => Number(b) - Number(a));
+    exhibitions.map(x => String(x.year)).filter(x => x !== "")
+  )].sort().reverse();
 
-  elements.country.innerHTML =
-    '<option value="">全部國家／地區</option>' +
-    countries.map(country =>
-      `<option value="${escapeHTML(country)}">${escapeHTML(country)}</option>`
-    ).join("");
+  countries.forEach(country => {
+    $("country").add(new Option(country, country));
+  });
 
-  elements.year.innerHTML =
-    '<option value="">全部年份</option>' +
-    years.map(year =>
-      `<option value="${escapeHTML(year)}">${escapeHTML(year)}</option>`
-    ).join("");
-
-  elements.calendarYear.innerHTML =
-    years.map(year =>
-      `<option value="${escapeHTML(year)}">${escapeHTML(year)} 年</option>`
-    ).join("");
-
-  if (years.length) {
-    const currentYear = String(new Date().getFullYear());
-    elements.calendarYear.value = years.includes(currentYear)
-      ? currentYear
-      : years[0];
-  }
-}
-
-function updateStats() {
-  elements.totalCount.textContent = exhibitions.length;
-
-  elements.domesticCount.textContent = exhibitions.filter(
-    item => item.region === "國內"
-  ).length;
-
-  elements.internationalCount.textContent = exhibitions.filter(
-    item => item.region === "國外"
-  ).length;
-
-  elements.countryCount.textContent = new Set(
-    exhibitions.map(item => item.country).filter(Boolean)
-  ).size;
-}
-
-function getFilteredExhibitions() {
-  const region = elements.region.value;
-  const country = elements.country.value;
-  const year = elements.year.value;
-  const category = elements.category.value;
-  const keyword = elements.keyword.value.trim().toLowerCase();
-
-  return exhibitions.filter(item => {
-    if (region && item.region !== region) return false;
-    if (country && item.country !== country) return false;
-    if (year && getYear(item) !== year) return false;
-    if (category && item.category !== category) return false;
-
-    if (keyword) {
-      const text = [
-        item.name,
-        item.name_zh,
-        item.country,
-        item.city,
-        item.venue,
-        item.category
-      ].join(" ").toLowerCase();
-
-      if (!text.includes(keyword)) return false;
-    }
-
-    return true;
-  }).sort((a, b) => {
-    return (a.start_date || "9999-12-31")
-      .localeCompare(b.start_date || "9999-12-31");
+  years.forEach(year => {
+    $("year").add(new Option(year, year));
   });
 }
 
-function renderExhibitions() {
-  const filtered = getFilteredExhibitions();
+function bindEvents() {
+  document.querySelectorAll("[data-category]").forEach(button => {
+    button.addEventListener("click", () => {
+      selectedCategory = button.dataset.category;
 
-  elements.resultCount.textContent = `目前顯示 ${filtered.length} 筆展覽`;
+      document.querySelectorAll("[data-category]").forEach(b =>
+        b.classList.toggle("active", b === button)
+      );
 
-  if (!filtered.length) {
-    elements.list.innerHTML =
-      '<p class="empty-state">找不到符合條件的展覽資料。可以更改篩選條件，或等待下一次資料更新。</p>';
-    return;
+      render();
+    });
+  });
+
+  ["region", "country", "year", "keyword"].forEach(id => {
+    $(id).addEventListener("input", render);
+  });
+
+  $("reset").addEventListener("click", () => {
+    ["region", "country", "year", "keyword"].forEach(id => {
+      $(id).value = "";
+    });
+
+    selectedCategory = "all";
+
+    document.querySelectorAll("[data-category]").forEach(b =>
+      b.classList.toggle("active", b.dataset.category === "all")
+    );
+
+    render();
+  });
+
+  $("prevMonth").onclick = () => {
+    currentMonth.setMonth(currentMonth.getMonth() - 1);
+    renderCalendar();
+  };
+
+  $("nextMonth").onclick = () => {
+    currentMonth.setMonth(currentMonth.getMonth() + 1);
+    renderCalendar();
+  };
+}
+
+function initFontControls() {
+  let size = Number(localStorage.getItem("exhibitionFontSize"));
+
+  if (!Number.isFinite(size) || size < FONT_MIN || size > FONT_MAX) {
+    size = FONT_DEFAULT;
   }
 
-  elements.list.innerHTML = filtered.map(item => {
-    const officialUrl = safeUrl(item.official_url);
-    const sourceUrl = safeUrl(item.source_url);
-    const linkUrl = officialUrl || sourceUrl;
+  function applyFont() {
+    document.documentElement.style.setProperty(
+      "--font-size",
+      size + "px"
+    );
 
-    const linkText = officialUrl
-      ? "官方網站 ↗"
-      : sourceUrl
-        ? "查看資料來源 ↗"
-        : "官方網址待確認";
+    $("fontDown").disabled = size <= FONT_MIN;
+    $("fontUp").disabled = size >= FONT_MAX;
+    $("fontReset").disabled = size === FONT_DEFAULT;
 
-    const title = item.name_zh || item.name || "展覽名稱待確認";
-    const originalName = item.name && item.name !== title
-      ? `<small>${escapeHTML(item.name)}</small>`
-      : "";
+    localStorage.setItem("exhibitionFontSize", size);
+  }
 
-    const verification = item.country_source === "文字辨識"
-      ? "國家：文字辨識"
-      : "國家：依搜尋地區推定";
+  $("fontDown").onclick = () => {
+    size = Math.max(FONT_MIN, size - 1);
+    applyFont();
+  };
 
-    return `
-      <article class="exhibition-card">
-        <div class="card-top">
-          <span class="tag">${escapeHTML(item.category || "其他")}</span>
-          <span class="tag ${item.region === "國外" ? "foreign" : ""}">
-            ${escapeHTML(item.region || "地區待確認")}
-          </span>
-        </div>
+  $("fontUp").onclick = () => {
+    size = Math.min(FONT_MAX, size + 1);
+    applyFont();
+  };
 
-        <h3>
-          ${escapeHTML(title)}
-          ${originalName}
-        </h3>
+  $("fontReset").onclick = () => {
+    size = FONT_DEFAULT;
+    applyFont();
+  };
 
-        <div class="card-details">
-          <div><strong>日期：</strong>${escapeHTML(formatDate(item))}</div>
-          <div><strong>國家／地區：</strong>${escapeHTML(item.country || "待確認")}</div>
-          <div><strong>城市：</strong>${escapeHTML(item.city || "待確認")}</div>
-          <div><strong>展覽場館：</strong>${escapeHTML(item.venue || "待確認")}</div>
-        </div>
+  applyFont();
+}
 
-        ${
-          linkUrl
-            ? `<a class="card-link" href="${escapeHTML(linkUrl)}"
-                target="_blank" rel="noopener noreferrer">
-                ${linkText}
-              </a>`
-            : `<span class="card-link">官方網址待確認</span>`
-        }
+function getFiltered() {
+  const region = $("region").value;
+  const country = $("country").value;
+  const year = $("year").value;
+  const keyword = $("keyword").value.toLowerCase().trim();
 
-        <div class="source-note">
-          ${escapeHTML(verification)}
-        </div>
-      </article>
-    `;
-  }).join("");
+  return exhibitions.filter(x => {
+    const text = [
+      x.title,
+      x.title_zh,
+      x.country,
+      x.city,
+      x.venue,
+      x.category_label
+    ].join(" ").toLowerCase();
+
+    return (!region || x.region === region) &&
+      (!country || x.country === country) &&
+      (!year || String(x.year) === year) &&
+      (selectedCategory === "all" ||
+        x.category === selectedCategory) &&
+      (!keyword || text.includes(keyword));
+  });
+}
+
+function render() {
+  const items = getFiltered();
+
+  $("resultCount").textContent = `找到 ${items.length} 筆展覽`;
+
+  $("cards").innerHTML = items.length
+    ? items.map(createCard).join("")
+    : "<p>目前沒有符合條件的展覽。</p>";
+
+  renderCalendar();
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function createCard(x) {
+  const link = x.official_url
+    ? `<a href="${escapeHTML(x.official_url)}"
+         target="_blank" rel="noopener noreferrer">
+         官方網站 ↗
+       </a>`
+    : "<span>官方網址待確認</span>";
+
+  return `
+    <article class="card">
+      <span class="tag">${escapeHTML(x.category_label)}</span>
+
+      <h3>${escapeHTML(x.title_zh || x.title)}</h3>
+
+      ${x.title_zh && x.title_zh !== x.title
+        ? `<p>${escapeHTML(x.title)}</p>` : ""}
+
+      <p>國家：${escapeHTML(x.country || "待確認")}</p>
+      <p>城市：${escapeHTML(x.city || "待確認")}</p>
+      <p>日期：${escapeHTML(x.start_date || "待確認")}
+        ${x.end_date ? " 至 " + escapeHTML(x.end_date) : ""}
+      </p>
+      <p>場館：${escapeHTML(x.venue || "待確認")}</p>
+      <p>地區：${escapeHTML(x.region || "")}</p>
+
+      ${link}
+    </article>
+  `;
 }
 
 function renderCalendar() {
-  const year = elements.calendarYear.value;
+  const year = currentMonth.getFullYear();
+  const month = currentMonth.getMonth();
 
-  if (!year) {
-    elements.calendar.innerHTML =
-      '<p class="empty-state">目前沒有可顯示的年份。</p>';
-    return;
+  $("monthLabel").textContent = `${year} 年 ${month + 1} 月`;
+
+  const first = new Date(year, month, 1);
+  const start = new Date(year, month, 1 - first.getDay());
+
+  const names = ["日", "一", "二", "三", "四", "五", "六"];
+
+  let html = names.map(x =>
+    `<div class="day-name">${x}</div>`
+  ).join("");
+
+  for (let i = 0; i < 42; i++) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + i);
+
+    const iso = [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0")
+    ].join("-");
+
+    const events = getFiltered().filter(x =>
+      x.start_date && x.end_date &&
+      x.start_date <= iso && x.end_date >= iso
+    );
+
+    html += `
+      <div class="day">
+        <strong>${date.getDate()}</strong>
+        ${events.slice(0, 2).map(x =>
+          `<span class="event">
+            ${escapeHTML(x.title_zh || x.title)}
+          </span>`
+        ).join("")}
+      </div>
+    `;
   }
 
-  const items = exhibitions
-    .filter(item => getYear(item) === year)
-    .sort((a, b) => a.start_date.localeCompare(b.start_date));
-
-  if (!items.length) {
-    elements.calendar.innerHTML =
-      '<p class="empty-state">這個年份目前沒有已整理的展覽日期。</p>';
-    return;
-  }
-
-  const months = {};
-
-  items.forEach(item => {
-    const date = validDate(item.start_date);
-    if (!date) return;
-
-    const month = date.getMonth() + 1;
-
-    if (!months[month]) months[month] = [];
-    months[month].push(item);
-  });
-
-  elements.calendar.innerHTML = Object.keys(months)
-    .sort((a, b) => Number(a) - Number(b))
-    .map(month => {
-      const rows = months[month].map(item => {
-        const url = safeUrl(item.official_url) || safeUrl(item.source_url);
-        const title = item.name_zh || item.name || "展覽名稱待確認";
-
-        return `
-          <div class="calendar-item">
-            <span class="calendar-date">${escapeHTML(formatDate(item))}</span>
-            ${
-              url
-                ? `<a href="${escapeHTML(url)}" target="_blank"
-                    rel="noopener noreferrer">${escapeHTML(title)}</a>`
-                : escapeHTML(title)
-            }
-            <span>｜${escapeHTML(item.country || "國家待確認")}・${escapeHTML(item.city || "城市待確認")}</span>
-          </div>
-        `;
-      }).join("");
-
-      return `
-        <section class="month-group">
-          <h3>${month} 月</h3>
-          ${rows}
-        </section>
-      `;
-    }).join("");
+  $("calendar").innerHTML = html;
 }
 
-function resetFilters() {
-  elements.region.value = "";
-  elements.country.value = "";
-  elements.year.value = "";
-  elements.category.value = "";
-  elements.keyword.value = "";
-  renderExhibitions();
-}
-
-function setupFontControls() {
-  const root = document.documentElement;
-  const savedSize = Number(localStorage.getItem("exhibitionFontSize"));
-
-  let fontSize = Number.isFinite(savedSize) && savedSize >= 13 && savedSize <= 22
-    ? savedSize
-    : 16;
-
-  function applyFontSize() {
-    root.style.setProperty("--font-size", `${fontSize}px`);
-    localStorage.setItem("exhibitionFontSize", String(fontSize));
-  }
-
-  document.getElementById("fontDown").addEventListener("click", () => {
-    fontSize = Math.max(13, fontSize - 1);
-    applyFontSize();
-  });
-
-  document.getElementById("fontReset").addEventListener("click", () => {
-    fontSize = 16;
-    applyFontSize();
-  });
-
-  document.getElementById("fontUp").addEventListener("click", () => {
-    fontSize = Math.min(22, fontSize + 1);
-    applyFontSize();
-  });
-
-  applyFontSize();
-}
-
-async function loadExhibitions() {
-  try {
-    const response = await fetch(`${DATA_URL}?v=${Date.now()}`);
-
-    if (!response.ok) {
-      throw new Error(`資料讀取失敗：HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    if (!Array.isArray(data)) {
-      throw new Error("展覽資料格式錯誤，預期應為陣列。");
-    }
-
-    exhibitions = data;
-
-    populateFilters();
-    updateStats();
-    renderExhibitions();
-    renderCalendar();
-
-    elements.status.textContent = `資料載入完成，共 ${exhibitions.length} 筆`;
-  } catch (error) {
-    console.error(error);
-    elements.status.textContent = "資料載入失敗，請稍後再試。";
-    elements.list.innerHTML =
-      '<p class="empty-state">無法讀取展覽資料。請確認 data/exhibitions.json 是否存在，以及 JSON 格式是否正確。</p>';
-  }
-}
-
-[
-  elements.region,
-  elements.country,
-  elements.year,
-  elements.category
-].forEach(element => {
-  element.addEventListener("change", renderExhibitions);
-});
-
-elements.keyword.addEventListener("input", renderExhibitions);
-elements.calendarYear.addEventListener("change", renderCalendar);
-
-document.getElementById("resetFilters")
-  .addEventListener("click", resetFilters);
-
-setupFontControls();
-loadExhibitions();
+loadData();
