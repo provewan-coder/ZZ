@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="國內外輔具、長照、遠距醫療及智慧醫療展覽資訊整理平台。">
+  <title>全球醫療照護展覽資訊平台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <p class="eyebrow">GLOBAL HEALTHCARE EXHIBITIONS</p>
+        <h1>全球醫療照護展覽資訊平台</h1>
+        <p class="subtitle">掌握國內外輔具、長照、遠距醫療與智慧醫療展覽</p>
+      </div>
+      <div class="font-controls" aria-label="字體大小調整">
+        <button type="button" id="fontDown" aria-label="縮小字體">A−</button>
+        <button type="button" id="fontReset" aria-label="恢復字體大小">A</button>
+        <button type="button" id="fontUp" aria-label="放大字體">A＋</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <div>
+        <h2>展覽資訊總覽</h2>
+        <p>搜尋國內外醫療照護相關展覽，快速掌握日期、地點與官方資訊。</p>
+      </div>
+      <div class="data-status" id="dataStatus" role="status">正在載入展覽資料……</div>
+    </section>
+
+    <section class="stats" aria-label="展覽統計">
+      <article class="stat-card">
+        <span>展覽總數</span>
+        <strong id="totalCount">0</strong>
+      </article>
+      <article class="stat-card">
+        <span>國內展覽</span>
+        <strong id="domesticCount">0</strong>
+      </article>
+      <article class="stat-card">
+        <span>國外展覽</span>
+        <strong id="internationalCount">0</strong>
+      </article>
+      <article class="stat-card">
+        <span>涵蓋國家／地區</span>
+        <strong id="countryCount">0</strong>
+      </article>
+    </section>
+
+    <section class="filter-section">
+      <h2>展覽資料篩選</h2>
+      <div class="filters">
+        <label>
+          展覽地區
+          <select id="regionFilter">
+            <option value="">全部地區</option>
+            <option value="國內">國內</option>
+            <option value="國外">國外</option>
+          </select>
+        </label>
+
+        <label>
+          國家／地區
+          <select id="countryFilter">
+            <option value="">全部國家／地區</option>
+          </select>
+        </label>
+
+        <label>
+          年份
+          <select id="yearFilter">
+            <option value="">全部年份</option>
+          </select>
+        </label>
+
+        <label>
+          展覽領域
+          <select id="categoryFilter">
+            <option value="">全部領域</option>
+            <option value="輔具">輔具</option>
+            <option value="長照">長照</option>
+            <option value="遠距醫療">遠距醫療</option>
+            <option value="智慧醫療">智慧醫療</option>
+          </select>
+        </label>
+
+        <label class="keyword-field">
+          關鍵字
+          <input
+            id="keywordFilter"
+            type="search"
+            placeholder="搜尋展覽名稱、城市或場館"
+          >
+        </label>
+
+        <button type="button" id="resetFilters" class="reset-button">
+          清除篩選
+        </button>
+      </div>
+    </section>
+
+    <section class="exhibition-section">
+      <div class="section-heading">
+        <div>
+          <h2>展覽列表</h2>
+          <p id="resultCount">目前顯示 0 筆展覽</p>
+        </div>
+      </div>
+      <div id="exhibitionList" class="exhibition-grid">
+        <p class="empty-state">正在載入資料……</p>
+      </div>
+    </section>
+
+    <section class="calendar-section">
+      <div class="section-heading">
+        <div>
+          <h2>年度展覽日曆</h2>
+          <p>依照展覽開始日期整理年度活動。</p>
+        </div>
+        <label class="calendar-year-label">
+          日曆年份
+          <select id="calendarYear"></select>
+        </label>
+      </div>
+      <div id="annualCalendar" class="calendar-list">
+        <p class="empty-state">正在載入日曆……</p>
+      </div>
+    </section>
+
+    <section class="notes">
+      <h2>資料使用說明</h2>
+      <ul>
+        <li>展覽資料由自動蒐集程式整理，實際日期、地點及舉辦狀況請以主辦單位公告為準。</li>
+        <li>「官方網站」只在找到可辨識的官方網站連結時顯示；其他情況會提供資料來源連結。</li>
+        <li>國外展覽名稱可能附有中文翻譯，翻譯內容僅供閱讀參考。</li>
+        <li>部分展覽資訊可能尚未公布，會顯示「待確認」。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>全球醫療照護展覽資訊平台</p>
+      <p>資料僅供資訊整理與參考，請以主辦單位公告為準。</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
