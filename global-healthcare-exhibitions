@@ -1,0 +1,16 @@
+global-healthcare-exhibitions/
+│
+├── index.html
+├── styles.css
+├── app.js
+├── requirements.txt
+│
+├── data/
+│   └── exhibitions.json
+│
+├── scripts/
+│   └── collector.py
+│
+└── .github/
+    └── workflows/
+        └── daily-update.yml
