@@ -49,7 +49,13 @@ COUNTRIES = {
     "United States": "美國",
     "United Kingdom": "英國",
     "France": "法國",
-    "Australia": "澳洲"
+    "Australia": "澳洲",
+    "United Arab Emirates": "阿拉伯聯合大公國",
+    "Indonesia": "印尼",
+    "Malaysia": "馬來西亞",
+    "Kenya": "肯亞",
+    "Nigeria": "奈及利亞",
+    "South Africa": "南非"
 }
 
 def translate(text):
@@ -128,7 +134,8 @@ def extract_city(text):
     cities = [
         "Taipei", "Tokyo", "Osaka", "Berlin",
         "Singapore", "Seoul", "London", "Paris",
-        "台北", "高雄", "台中"
+        "台北", "高雄", "台中", "Dubai", "Jakarta", "Miami", "Lagos",
+        "Kuala Lumpur", "Nairobi", "Johannesburg", "Düsseldorf"
     ]
 
     for city in cities:
@@ -141,8 +148,11 @@ def extract_venue(text):
     patterns = [
         r"([A-Z][A-Za-z ,.&'-]{2,60}"
         r"(?:Convention Center|Exhibition Center|Messe))",
-        r"(台北南港展覽館(?:一館|二館)?|"
-        r"台中國際展覽館|高雄展覽館)"
+        r"(台北南港展覽館(?:一館|二館)?|台中國際展覽館|高雄展覽館|"
+        r"Dubai Exhibition Centre|Dubai World Trade Centre|ICE Indonesia|"
+        r"Landmark Centre|Miami Beach Convention Center|INTEX Osaka|MITEC|"
+        r"Kenyatta International Convention Centre|Gallagher Convention Centre|"
+        r"Tokyo Big Sight|Messe Düsseldorf)"
     ]
 
     for pattern in patterns:
@@ -266,6 +276,15 @@ def collect():
                 }
 
                 results.append(item)
+
+    # Preserve official events curated in the JSON file. RSS discovery is additive;
+    # it must never erase manually verified international listings when a feed is empty.
+    if OUTPUT.exists():
+        try:
+            previous = json.loads(OUTPUT.read_text(encoding="utf-8"))
+            results.extend(previous.get("exhibitions", []))
+        except (OSError, json.JSONDecodeError, AttributeError):
+            pass
 
     unique = {}
 
